@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Hero · Data Engineer Interview Prep</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="btnMenu" class="ghost menu" aria-label="Menu">☰</button>
+  <div class="brand">🦸 SQL <span>Hero</span></div>
+  <div id="dbstatus" class="status">Loading database…</div>
+  <div class="progress"><div id="pbar"></div><span id="ptext">0/0</span></div>
+  <button id="btnSchema" class="ghost">🗂 <span class="lbl-d">Schema</span></button>
+  <button id="btnReset" class="ghost" title="Drop everything and re-create tables + reload data">↺ <span class="lbl-d">Reset DB</span></button>
+</header>
+
+<div id="scrim" class="scrim hidden"></div>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main id="main"><p class="muted">Loading…</p></main>
+</div>
+
+<aside id="drawer" class="drawer hidden">
+  <div class="drawer-head"><b>Schema &amp; relations</b><button id="drawerClose" class="ghost">✕</button></div>
+  <div id="drawerBody"></div>
+</aside>
+
+<script src="vendor/sql-wasm.js"></script>
+<script src="vendor/marked.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

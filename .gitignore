@@ -1,0 +1,5 @@
+/__pycache__/
+*.py[cod]
+/practice.db
+/site/data.json
+/site/seed.sql
