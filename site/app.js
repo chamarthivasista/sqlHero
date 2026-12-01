@@ -57,7 +57,7 @@ function updateProgress() {
 function buildNav() {
   const cur = location.hash || '#/home';
   const a = (href, label, cnt = '') => `<a href="${href}" class="${cur === href ? 'active' : ''}"><span>${label}</span><span class="cnt">${cnt}</span></a>`;
-  let h = '<div class="sec">Start</div>' + a('#/home', '🏠 Overview') + a('#/schema', '🗂 Schema & tables') + a('#/playground', '⌨ Playground');
+  let h = '<div class="sec">Start</div>' + a('#/home', '🏠 Overview') + a('#/schema', '🗂 Schema & tables') + a('#/playground', '⌨ Playground') + a('#/mocks', '🎯 Mock interviews');
   h += '<div class="sec">Topics</div>';
   for (const t of DATA.topics) {
     const done = t.questions.filter(q => solved.has(q)).length;
@@ -72,6 +72,8 @@ function route() {
   window.scrollTo(0, 0);
   if (h.startsWith('#/topic/')) renderTopic(DATA.topics.find(t => t.id === h.slice(8)), main);
   else if (h === '#/schema') renderSchemaPage(main);
+  else if (h === '#/mocks') renderMocks(main);
+  else if (h.startsWith('#/mock/')) renderMock(DATA.mocks.find(m => m.id === h.slice(7)), main);
   else if (h === '#/playground') renderPlayground(main);
   else renderHome(main);
 }
@@ -80,6 +82,7 @@ function renderHome(main) {
   main.innerHTML = `<h1>Welcome to SQL Hero 🦸</h1>
   <p>Interview prep for <b>SQL / Data Engineer</b> roles: learn each topic, then practise on a live database that is
   <b>re-created and re-loaded from scratch every time this page loads</b>. Write a query, <b>Run</b> it, <b>Validate</b> it against the reference result, or reveal the answer.</p>
+  <p>Every topic goes <b>Easy → Medium → Hard → Expert</b>, includes written interview Q&amp;A, real <b>Amazon / Google / Meta / Uber / Netflix / Airbnb</b> style scenarios and pipeline (CDC, late data, reconciliation) problems. Try the <a href="#/mocks"><b>🎯 timed mock interviews</b></a> when ready.</p>
   <p class="muted">Dialect: SQLite. Tip: press <code>Ctrl/⌘ + Enter</code> in any editor to run. Keep the <b>🗂 Schema</b> drawer open for table relations.</p>
   <div class="home-grid">${DATA.topics.map(t => {
     const done = t.questions.filter(q => solved.has(q)).length;
@@ -94,17 +97,60 @@ function renderTopic(t, main) {
   main.innerHTML = `<h1>${esc(t.title)}</h1>
     <div class="article">${marked.parse(t.theory)}</div>
     <h2>✍ Practice (${qs.length} question${qs.length === 1 ? '' : 's'})</h2>
+    ${qs.length ? levelFilter(qs) : ''}
     ${qs.length ? qs.map(questionCard).join('') : '<p class="muted">No runnable SQL checks for this topic — use the Playground and the drills below.</p>'}
+    ${t.qa && t.qa.length ? `<h2>🎤 Interview Q&amp;A (${t.qa.length})</h2><p class="muted">Say your answer out loud first, then tap to reveal.</p>${t.qa.map(qaCard).join('')}` : ''}
     ${t.extra ? `<details class="extra" open><summary>🧠 Concepts to explain &amp; hands-on drills</summary>${marked.parse(t.extra)}</details>` : ''}`;
   qs.forEach(q => wireCard(q));
+  wireFilter(main);
+}
+function levelFilter(qs) {
+  const lv = [...new Set(qs.map(q => q.level))].sort();
+  return `<div class="filters"><button class="chip on" data-lv="0">All</button>${lv.map(l => `<button class="chip" data-lv="${l}">${DATA.levels[l]}</button>`).join('')}</div>`;
+}
+function wireFilter(root) {
+  root.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+    root.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
+    root.querySelectorAll('.qcard').forEach(card => { card.hidden = c.dataset.lv !== '0' && !card.classList.contains('lv' + c.dataset.lv); });
+  });
+}
+function qaCard(x) {
+  return `<details class="qa"><summary><span class="badge QA-${x.level}">${esc(x.level)}</span> ${esc(x.q)}</summary><div class="qa-a">${esc(x.a)}</div></details>`;
+}
+function renderMocks(main) {
+  main.innerHTML = `<h1>🎯 Mock interviews</h1><p>Curated, timed rounds that mimic a ${'50 LPA – 1 Cr (≈10 yrs)'} data-engineer loop. Pick a round, start the timer and solve without peeking.</p>
+   <div class="home-grid">${DATA.mocks.map(m => {
+    const done = m.ids.filter(i => solved.has(i)).length;
+    return `<a class="tile" href="#/mock/${m.id}"><b>${esc(m.title)}</b><br><small>${m.minutes} min · ${m.ids.length} questions · ${esc(m.level)}<br>${done}/${m.ids.length} solved</small></a>`;
+  }).join('')}</div>`;
+}
+let mockTimer;
+function renderMock(m, main) {
+  if (!m) return renderMocks(main);
+  clearInterval(mockTimer);
+  const qs = m.ids.map(id => DATA.questions[id]);
+  main.innerHTML = `<h1>${esc(m.title)}</h1><p class="muted">${m.minutes} minutes · ${esc(m.level)} · ${qs.length} questions</p>
+   <div class="timer"><span id="tm">${m.minutes}:00</span> <button id="tmGo">▶ Start timer</button> <a href="#/mocks" class="ghost">← All rounds</a></div>
+   ${qs.map(questionCard).join('')}`;
+  qs.forEach(q => wireCard(q));
+  let left = m.minutes * 60;
+  $('#tmGo').onclick = () => {
+    clearInterval(mockTimer);
+    mockTimer = setInterval(() => {
+      left--; const el = $('#tm'); if (!el) return clearInterval(mockTimer);
+      el.textContent = `${Math.floor(Math.abs(left) / 60)}:${String(Math.abs(left) % 60).padStart(2, '0')}`;
+      el.classList.toggle('over', left < 0);
+    }, 1000);
+  };
 }
 function questionCard(q) {
   const draft = store.get('draft.' + q.id, '');
-  return `<section class="qcard ${solved.has(q.id) ? 'solved' : ''}" id="card-${q.id}">
-    <div class="qhead"><span class="badge L${q.level}">Level ${q.level}</span><h3>${esc(q.id)} · ${esc(q.title)}</h3>
+  return `<section class="qcard lv${q.level} ${solved.has(q.id) ? 'solved' : ''}" id="card-${q.id}">
+    <div class="qhead"><span class="badge L${q.level}">${DATA.levels[q.level]}</span>${q.company ? `<span class="badge co">${esc(q.company)}</span>` : ''}<h3>${esc(q.id)} · ${esc(q.title)}</h3>
       <span class="tick">${solved.has(q.id) ? '✔ solved' : ''}</span></div>
     <p>${esc(q.prompt)}</p>
-    <textarea class="editor" spellcheck="false" placeholder="-- write your SQL here  (Ctrl/⌘+Enter to run)">${esc(draft)}</textarea>
+    ${q.terms && q.terms.length ? `<details class="terms"><summary>📘 Key terms &amp; abbreviations (${q.terms.length})</summary><ul>${q.terms.map(([t, f, e]) => `<li><b>${esc(t)}</b>${f === 'SQL' ? '' : ' - ' + esc(f)}: ${esc(e)}</li>`).join('')}</ul></details>` : ''}
+    <textarea class="editor" spellcheck="false" placeholder="-- write your SQL here  (Ctrl/⌘+Enter to run · Ctrl+Space = suggestions)">${esc(draft)}</textarea>
     <div class="btns">
       <button data-act="run">▶ Run</button><button class="ok" data-act="validate">✔ Validate</button>
       <button class="warn" data-act="answer">💡 Show answer</button><button class="ghost" data-act="schema">🗂 Schema</button>
@@ -115,6 +161,7 @@ function questionCard(q) {
 }
 function wireCard(q) {
   const card = $('#card-' + q.id), ta = $('.editor', card), out = $('.out', card), ans = $('.answer', card);
+  attachAC(ta);
   ta.addEventListener('input', () => store.set('draft.' + q.id, ta.value));
   ta.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doRun(); }
@@ -159,6 +206,91 @@ function validate(q, sql, out, card) {
   updateProgress();
 }
 
+
+/* ---------- autocomplete (tables, columns, keywords from the live schema) ---------- */
+const KW = ('SELECT FROM WHERE GROUP BY ORDER HAVING LIMIT OFFSET JOIN LEFT RIGHT INNER OUTER FULL CROSS ON USING AS AND OR NOT IN EXISTS BETWEEN LIKE IS NULL ' +
+  'CASE WHEN THEN ELSE END DISTINCT UNION ALL INTERSECT EXCEPT WITH RECURSIVE OVER PARTITION ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW ' +
+  'COUNT SUM AVG MIN MAX ROW_NUMBER RANK DENSE_RANK LAG LEAD NTILE FIRST_VALUE LAST_VALUE COALESCE NULLIF CAST DATE STRFTIME JULIANDAY SUBSTR ROUND ABS ' +
+  'UPPER LOWER LENGTH REPLACE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE INDEX DROP ASC DESC').split(' ');
+let acBox, acItems = [], acSel = 0, acTa = null, acStart = 0;
+function acModel() {
+  if (!acModel.m) acModel.m = Object.fromEntries(DATA.schema.map(t => [t.name.toLowerCase(), t]));
+  return acModel.m;
+}
+function acSuggest(ta, force) {
+  const text = ta.value, pos = ta.selectionStart, before = text.slice(0, pos);
+  const m = before.match(/([A-Za-z_][\w]*)\.([\w]*)$/), w = before.match(/[A-Za-z_][\w]*$/);
+  const T = acModel(), out = [];
+  const aliases = {};
+  for (const x of text.matchAll(/\b(?:from|join)\s+([A-Za-z_]\w*)(?:\s+(?:as\s+)?([A-Za-z_]\w*))?/gi)) {
+    const t = x[1].toLowerCase(); if (!T[t]) continue;
+    aliases[t] = t; if (x[2] && !KW.includes(x[2].toUpperCase())) aliases[x[2].toLowerCase()] = t;
+  }
+  if (m) {
+    const t = T[aliases[m[1].toLowerCase()] || m[1].toLowerCase()]; if (!t) return null;
+    const p = m[2].toLowerCase(); acStart = pos - m[2].length;
+    for (const c of t.columns) if (c.name.toLowerCase().startsWith(p)) out.push({ v: c.name, k: 'col', d: c.type.toLowerCase() + (c.pk ? ' · pk' : '') });
+    return out;
+  }
+  const p = w ? w[0].toLowerCase() : '';
+  if (!p && !force) return null;
+  acStart = pos - p.length;
+  const used = Object.values(aliases);
+  for (const t of DATA.schema) if (t.name.toLowerCase().startsWith(p)) out.push({ v: t.name, k: 'table', d: `${t.columns.length} cols` });
+  const seen = new Set();
+  const cols = [...used, ...DATA.schema.map(t => t.name.toLowerCase())];
+  for (const tn of cols) for (const c of T[tn].columns) {
+    if (!c.name.toLowerCase().startsWith(p) || seen.has(c.name + tn)) continue;
+    seen.add(c.name + tn); out.push({ v: c.name, k: 'col', d: tn, pri: used.includes(tn) ? 0 : 1 });
+  }
+  const kws = KW.filter(k => k.toLowerCase().startsWith(p) && k.toLowerCase() !== p).map(k => ({ v: k, k: 'kw', d: '' }));
+  const cs = out.filter(o => o.k === 'col').sort((a, b) => a.pri - b.pri), ts = out.filter(o => o.k === 'table');
+  const uniq = []; const sv = new Set();
+  for (const o of [...(used.length ? cs : ts), ...(used.length ? ts : cs), ...kws]) { const key = o.k + o.v + (o.d || ''); if (!sv.has(key)) { sv.add(key); uniq.push(o); } }
+  return uniq.filter(o => !(o.v.toLowerCase() === p));
+}
+function acClose() { if (acBox) acBox.hidden = true; acTa = null; }
+function acRender(ta) {
+  if (!acBox) {
+    acBox = document.createElement('div'); acBox.id = 'acbox'; document.body.appendChild(acBox);
+    acBox.addEventListener('mousedown', e => {
+      e.preventDefault(); const li = e.target.closest('[data-i]'); if (li) acAccept(+li.dataset.i);
+    });
+  }
+  acBox.innerHTML = acItems.slice(0, 12).map((o, i) =>
+    `<div data-i="${i}" class="${i === acSel ? 'sel' : ''}"><span class="k ${o.k}">${o.k === 'table' ? 'T' : o.k === 'col' ? 'C' : 'K'}</span><b>${esc(o.v)}</b><small>${esc(o.d)}</small></div>`).join('');
+  const r = ta.getBoundingClientRect(), W = Math.min(300, window.innerWidth - 16);
+  acBox.style.width = W + 'px';
+  acBox.style.left = Math.max(8, Math.min(r.left + 12, window.innerWidth - W - 8)) + 'px';
+  const below = r.bottom + 4, h = Math.min(acItems.length, 12) * 30 + 6;
+  acBox.style.top = (below + h > window.innerHeight ? Math.max(8, r.bottom - h - 8) : below) + 'px';
+  acBox.hidden = false;
+}
+function acAccept(i) {
+  const o = acItems[i], ta = acTa; if (!o || !ta) return;
+  const end = ta.selectionStart;
+  ta.setRangeText(o.v, acStart, end, 'end'); ta.dispatchEvent(new Event('input')); acClose(); ta.focus();
+}
+function attachAC(ta) {
+  const update = force => {
+    const r = acSuggest(ta, force);
+    if (!r || !r.length) return acClose();
+    acTa = ta; acItems = r; acSel = 0; acRender(ta);
+  };
+  ta.addEventListener('input', e => { if (e.inputType && e.inputType.startsWith('delete') && !/\.$/.test(ta.value.slice(0, ta.selectionStart))) return acClose(); update(false); });
+  ta.addEventListener('blur', () => setTimeout(acClose, 120));
+  ta.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { e.preventDefault(); return update(true); }
+    if (!acBox || acBox.hidden || acTa !== ta) return;
+    const n = Math.min(acItems.length, 12);
+    if (e.key === 'ArrowDown') { e.preventDefault(); acSel = (acSel + 1) % n; acRender(ta); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); acSel = (acSel - 1 + n) % n; acRender(ta); }
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey || e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); acAccept(acSel); }
+    else if (e.key === 'Escape') acClose();
+  });
+  ta.addEventListener('scroll', acClose);
+}
+
 /* ---------- schema / ER ---------- */
 const POS = {
   departments: [50, 20], employees: [50, 130], stock_prices: [50, 320], raw_users: [50, 430],
@@ -167,7 +299,19 @@ const POS = {
   order_items: [890, 20], products: [890, 170],
 };
 const BW = 200, RH = 18, HD = 26;
+const AUTO = ['users_ride', 'trips', 'ads', 'ad_events', 'titles', 'watch_history', 'listings', 'bookings', 'payments', 'product_reviews',
+  'categories', 'friend_requests', 'friends', 'inventory_moves', 'cdc_log', 'daily_metrics', 'user_activity', 'raw_orders_load'];
+function layoutExtra() {
+  const xs = [50, 330, 610, 890], ys = xs.map(() => 600);
+  for (const n of AUTO) {
+    const t = DATA.schema.find(x => x.name === n); if (!t || POS[n]) continue;
+    const i = ys.indexOf(Math.min(...ys));
+    POS[n] = [xs[i], ys[i]]; ys[i] += HD + t.columns.length * RH + 30;
+  }
+  return Math.max(560, ...ys) + 10;
+}
 function erSVG() {
+  const H = layoutExtra();
   const T = Object.fromEntries(DATA.schema.map(t => [t.name, t]));
   const colY = (t, c) => POS[t][1] + HD + T[t].columns.findIndex(x => x.name === c) * RH + RH / 2;
   let paths = '', boxes = '';
@@ -189,7 +333,7 @@ function erSVG() {
       ${t.columns.map((c, i) => `<text class="${c.pk ? 'pk' : ''}" x="${x + 8}" y="${y + HD + i * RH + 13}">${c.pk ? '🔑 ' : ''}${c.name}</text>
         <text class="typ" x="${x + BW - 8}" y="${y + HD + i * RH + 13}" text-anchor="end">${c.type.toLowerCase()}</text>`).join('')}</g>`;
   }
-  return `<div class="er"><svg viewBox="0 0 1120 560" width="1120" height="560" xmlns="http://www.w3.org/2000/svg">${paths}${boxes}</svg></div>`;
+  return `<div class="er"><svg viewBox="0 0 1120 ${H}" width="1120" height="${H}" xmlns="http://www.w3.org/2000/svg">${paths}${boxes}</svg></div>`;
 }
 function schemaHTML() {
   const rel = DATA.relations.map(([a, b, c, d]) => `<li><code>${a}.${b}</code> → <code>${c}.${d}</code></li>`).join('');
@@ -229,6 +373,7 @@ function renderPlayground(main) {
     try { const r = runSQL(db, ta.value); out.innerHTML = `<div class="result">${tableHTML(r.cols, r.rows, 500)}</div>`; }
     catch (e) { out.innerHTML = `<div class="verdict fail">SQL error: ${esc(e.message)}</div>`; }
   };
+  attachAC(ta);
   $('#pgRun').onclick = run; $('#pgSchema').onclick = openDrawer;
   ta.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }

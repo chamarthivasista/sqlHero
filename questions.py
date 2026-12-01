@@ -3,9 +3,9 @@
 Q = []
 
 
-def q(id, level, topic, title, prompt, solution, ordered=False):
+def q(id, level, topic, title, prompt, solution, ordered=False, company=""):
     Q.append(dict(id=id, level=level, topic=topic, title=title, prompt=prompt.strip(),
-                  solution=solution.strip(), ordered=ordered))
+                  solution=solution.strip(), ordered=ordered, company=company))
 
 
 # ---------------- LEVEL 1: BASICS ----------------
@@ -248,3 +248,8 @@ q("a12", 5, "interview classic", "Customers ordering every month Jan-Mar 2024",
   "Customers with at least one order in each of 2024-01, 2024-02, 2024-03. Column: customer_id.",
   """SELECT customer_id FROM orders WHERE STRFTIME('%Y-%m',order_date) IN ('2024-01','2024-02','2024-03')
 GROUP BY customer_id HAVING COUNT(DISTINCT STRFTIME('%Y-%m',order_date))=3""")
+
+
+# Extended banks (easy -> expert for every topic, plus real-world company scenarios)
+import questions_extra  # noqa: E402,F401
+import questions_extra2  # noqa: E402,F401

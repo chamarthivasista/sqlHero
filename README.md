@@ -4,7 +4,7 @@
 ```bash
 python3 serve.py        # rebuilds seed data + opens http://localhost:8000
 ```
-Topic tabs with explanations, practice questions with a SQL console (Run / Validate / Show answer), ER diagram of table relations, and a free Playground. SQLite runs in your browser (sql.js); **tables are re-created and data reloaded on every page load** (↺ Reset DB button too). Progress and drafts are saved in the browser. After editing `questions.py`, `topics/*.md` or `setup_db.py`, restart `serve.py`.
+Topic tabs with explanations, practice questions with a SQL console (Run / Validate / Show answer), ER diagram of table relations, and a free Playground. SQLite runs in your browser (sql.js); **tables are re-created and data reloaded on every page load** (↺ Reset DB button too). Progress and drafts are saved in the browser. **Question bank: 171 SQL questions** (Easy → Expert in every topic; Amazon/Google/Meta/Uber/Netflix/Airbnb-style scenarios; CDC/late-data/reconciliation pipeline problems), **~100 written Q&A**, and 4 timed **Mock interview** rounds (screening → staff / 1 Cr bar). Extra questions live in `questions_extra.py` / `questions_extra2.py`, Q&A in `qa.py`; run `python3 build_topics.py` to refresh topic files. After editing `questions.py`, `topics/*.md` or `setup_db.py`, restart `serve.py`.
 
 ## CLI practice (alternative, zero installs – Python + SQLite)
 ```bash
